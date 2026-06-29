@@ -1,0 +1,26 @@
+{
+  "farm1": {
+    "nhietdo": 28,
+    "doam": 65,
+    "doamdat": 55,
+    "maybom": 0,
+    "quat": 0,
+    "den": 0
+  },
+  "farm2": {
+    "nhietdo": 32,
+    "doam": 58,
+    "doamdat": 40,
+    "maybom": 0,
+    "quat": 0,
+    "den": 0
+  },
+  "farm3": {
+    "nhietdo": 26,
+    "doam": 72,
+    "doamdat": 60,
+    "maybom": 0,
+    "quat": 0,
+    "den": 0
+  }
+}

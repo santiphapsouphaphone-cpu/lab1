@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Agriculture Multi-Farm Dashboard</title>
+
+    <link rel="manifest" href="manifest.json">
+    
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="image/logo.jpg">
+
+    <link rel="stylesheet" href="style.css">
+    
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/8.2.10/firebase-storage.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+</head>
+
+<body>
+<div id="auth-overlay" style="position: flex; top: 0; left: 0; width: 100vw; height: 100vh; background: var(--bg-main); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+    <div class="card" style="width: 400px; text-align: center;">
+        <h2 style="color: var(--text-primary);">Security Clearance</h2>
+        <p style="color: var(--text-secondary); font-size: 14px;">Vui lòng xác thực khuôn mặt để truy cập hệ thống quản trị.</p>
+        
+        <div style="position: relative; width: 320px; height: 240px; margin: 20px auto; background: #000; border-radius: 12px; overflow: hidden;">
+            <video id="webcam" autoplay muted playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
+            <canvas id="face-canvas" style="position: absolute; top: 0; left: 0;"></canvas>
+        </div>
+        
+        <div id="auth-status" style="font-weight: bold; color: var(--accent-blue); margin-bottom: 15px;">Đang khởi tạo...</div>
+        <button id="btn-scan" onclick="scanFace()" class="btn-ask-ai" style="width: 100%; display: none;">QUÉT KHUÔN MẶT</button>
+    </div>
+</div>
+
+<div class="app-layout" id="main-dashboard" style="display: none;">
+    <main class="dashboard-main">
+        <div class="dashboard-container">
+            
+            <div class="header" style="display: flex; justify-content: space-between; align-items: center; text-align: left;">
+                <div>
+                    <h1 style="margin-bottom: 5px; font-size: 28px;">Smart Agriculture IoT System</h1>
+                    <div id="realtime-clock" class="clock-text">Loading system time...</div>
+                </div>
+                <button id="theme-toggle" class="btn" style="background: var(--surface); border: 1px solid var(--border-light); color: var(--text-primary); padding: 0 20px; border-radius: 30px;">
+                    🌙 Dark Mode
+                </button>
+            </div>
+
+            <div class="farm-selector">
+                <div class="farm-tabs">
+                    <button class="farm-btn active" onclick="switchFarm('farm1', this)"><i class="ph ph-plant"></i> Farm Area 01</button>
+                    <button class="farm-btn" onclick="switchFarm('farm2', this)"><i class="ph ph-tree"></i> Farm Area 02</button>
+                    <button class="farm-btn" onclick="switchFarm('farm3', this)"><i class="ph ph-leaf"></i> Farm Area 03</button>
+                </div>
+                <p id="current-farm-title" class="farm-title">Monitoring: Farm Area 01</p>
+            </div>
+
+            <div class="card">
+                <h2 class="card-title">Environmental Data</h2>
+                <div class="sensor-grid">
+                    <div class="sensor-box">
+                        <i class="ph ph-thermometer icon-sensor"></i>
+                        <div class="sensor-label">Temperature</div>
+                        <div class="sensor-data" id="nhietdo">-- °C</div>
+                        <div class="sparkline-container"><canvas id="spark-temp"></canvas></div>
+                    </div>
+                    <div class="sensor-box">
+                        <i class="ph ph-drop icon-sensor"></i>
+                        <div class="sensor-label">Air Humidity</div>
+                        <div class="sensor-data" id="doam">-- %</div>
+                        <div class="sparkline-container"><canvas id="spark-hum"></canvas></div>
+                    </div>
+                    <div class="sensor-box" style="grid-column: 1 / -1;">
+                        <i class="ph ph-waves icon-sensor" style="color: var(--accent-blue);"></i>
+                        <div class="sensor-label">Soil Moisture</div>
+                        <div class="sensor-data" id="doamdat" style="color: var(--accent-blue);">-- %</div>
+                        <div class="sparkline-container"><canvas id="spark-soil"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 class="card-title">Device Control & Automation</h2>
+                <div class="auto-control-panel" style="background: #f1f5f9; padding: 15px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border-light);">
+                    <div style="display: flex; gap: 20px;">
+                        <div>
+                            <label style="font-size: 12px; font-weight: bold; color: var(--text-secondary);">Temp Max(°C)</label><br>
+                            <input type="number" id="input-temp-max" value="35" style="width: 70px; padding: 5px; border-radius: 5px; border: 1px solid #ccc; text-align: center; font-weight: bold;">
+                        </div>
+                        <div>
+                            <label style="font-size: 12px; font-weight: bold; color: var(--text-secondary);">Soil Min(%)</label><br>
+                            <input type="number" id="input-soil-min" value="40" style="width: 70px; padding: 5px; border-radius: 5px; border: 1px solid #ccc; text-align: center; font-weight: bold;">
+                        </div>
+                        <button onclick="saveThresholds()" style="background: var(--text-secondary); color: white; border: none; padding: 0 15px; border-radius: 5px; font-weight: bold; cursor: pointer;">SAVE</button>
+                    </div>
+                    
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-weight: bold; font-size: 14px;" id="mode-text">MANUAL MODE</span>
+                        <label style="position: relative; display: inline-block; width: 50px; height: 26px;">
+                            <input type="checkbox" id="auto-mode-toggle" onchange="toggleAutoMode(this.checked)" style="opacity: 0; width: 0; height: 0;">
+                            <span style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px;" id="slider-round"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="control-grid">
+                    <div class="control-box">
+                        <i class="ph ph-engine icon-device" id="icon-maybom"></i>
+                        <div class="sensor-label">Water Pump</div>
+                        <div class="status-text" id="status-maybom">0%</div>
+                        <div class="slider-container">
+                            <input type="range" min="0" max="100" value="0" class="slider" id="pump-slider" 
+                                   oninput="updateSliderUI(this.value)" 
+                                   onchange="controlDevice('maybom', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="control-box">
+                        <i class="ph ph-fan icon-device" id="icon-quat"></i>
+                        <div class="sensor-label">Ventilation Fan</div>
+                        <div class="status-text" id="status-quat">OFF</div>
+                        <div class="btn-group">
+                            <button class="btn btn-on" onclick="increaseFanLevel()">LVL +</button>
+                            <button class="btn btn-off" onclick="controlDevice('quat', 0)">OFF</button>
+                        </div>
+                    </div>
+
+                    <div class="control-box">
+                        <i class="ph ph-lightbulb icon-device" id="icon-den"></i>
+                        <div class="sensor-label">Grow Light</div>
+                        <div class="status-text" id="status-den">OFF</div>
+                        <div class="btn-group">
+                            <button class="btn btn-on" onclick="controlDevice('den', 1)">ON</button>
+                            <button class="btn btn-off" onclick="controlDevice('den', 0)">OFF</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-section">
+                <div class="card chart-card">
+                    <h3 class="chart-title">Temperature Chart</h3>
+                    <div class="canvas-container">
+                        <canvas id="chart-temp"></canvas>
+                    </div>
+                </div>
+                <div class="card chart-card">
+                    <h3 class="chart-title">Humidity Chart</h3>
+                    <div class="canvas-container">
+                        <canvas id="chart-hum"></canvas>
+                    </div>
+                </div>
+                <div class="card chart-card">
+                    <h3 class="chart-title">Soil Moisture Chart</h3>
+                    <div class="canvas-container">
+                        <canvas id="chart-soil"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card footer-card">
+                <div>Developed by: <b>Tri Duc Nguyen</b> | Student ID: <b>23161202</b></div>
+                <div>Developed by: <b>Suntiphap Souphaphone</b> | Student ID: <b>22161L01</b></div>
+            </div>
+        </div>
+
+    </main>
+        <aside class="ai-sidebar">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <img src="image/logo.jpg" alt="System Logo" class="sys-logo">
+            <h2 style="margin-top: 15px; font-size: 18px; color: var(--text-primary);">AI Advisor</h2>
+        </div>
+
+        <div id="ai-chat-box" class="ai-chat-history">
+            <div style="color: var(--text-secondary); font-style: italic;">Hệ thống AI đã sẵn sàng. Hãy yêu cầu phân tích dữ liệu Nông trại...</div>
+        </div>
+        
+        <div class="ai-input-group">
+            <textarea id="ai-prompt-input" placeholder="Nhập yêu cầu phân tích..." rows="3"></textarea>
+            <button onclick="askAIAgent()" class="btn-ask-ai">ASK AI</button>
+        </div>
+    </aside>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+<script src="function.js"></script>
+
+</body>
+</html>

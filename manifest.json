@@ -1,0 +1,27 @@
+{
+  "id": "/smartagri-v1",
+  "name": "Smart Agriculture Multi-Farm",
+  "short_name": "SmartAgri",
+  "description": "Hệ thống giám sát và điều khiển nông trại thông minh bằng IoT và AI.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#3b82f6",
+  "orientation": "portrait-primary",
+  "dir": "ltr",
+  "lang": "vi", 
+  "icons": [
+    {
+      "src": "image/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "image/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
